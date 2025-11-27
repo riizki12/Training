@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Crypto Market</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <meta name="theme-color" content="#007bff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Crypto Market">
+
+    <!-- Icons -->
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
+
+
+    <style>
+        /* Custom Mobile Styles */
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding-bottom: 80px;
+            /* Space for refresh button */
+        }
+
+        .app-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            margin: 10px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            min-height: calc(100vh - 100px);
+        }
+
+        .crypto-card {
+            background: white;
+            border-radius: 15px;
+            border: none;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 12px;
+            transition: transform 0.2s;
+        }
+
+        .crypto-card:active {
+            transform: scale(0.98);
+        }
+
+        .crypto-header {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+        }
+
+        .rank-badge {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            color: white;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-weight: bold;
+            font-size: 12px;
+            min-width: 45px;
+            text-align: center;
+        }
+
+        .crypto-info {
+            flex: 1;
+            margin-left: 12px;
+        }
+
+        .crypto-name {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 0;
+            color: #2c3e50;
+        }
+
+        .crypto-symbol {
+            font-size: 13px;
+            color: #7f8c8d;
+            margin: 0;
+        }
+
+        .price-section {
+            text-align: right;
+        }
+
+        .price {
+            font-size: 16px;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .price-change {
+            font-size: 12px;
+            font-weight: 600;
+            margin: 2px 0 0 0;
+        }
+
+        .refresh-btn {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            border: none;
+            border-radius: 50px;
+            padding: 15px 30px;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 5px 20px rgba(0, 123, 255, 0.4);
+            z-index: 1000;
+        }
+
+        .market-stats {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 10px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: 700;
+            margin: 5px 0;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        /* Loading animation */
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .loading-pulse {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <div class="app-container">
+            <!-- Header -->
+            <div class="text-center mb-4">
+                <h1 style="color: #2c3e50; font-weight: 700;">💰 Crypto Market</h1>
+                <p class="text-muted">Real-time cryptocurrency prices</p>
+            </div>
+
+            <!-- Market Stats -->
+            <div v-if="!loading && !error" class="market-stats">
+                <div class="row">
+                    <div class="col-4 stat-item">
+                        <div class="stat-value">{{ totalCryptos }}</div>
+                        <div class="stat-label">Coins</div>
+                    </div>
+                    <div class="col-4 stat-item">
+                        <div class="stat-value">{{ totalMarketCap }}</div>
+                        <div class="stat-label">Market Cap</div>
+                    </div>
+                    <div class="col-4 stat-item">
+                        <div class="stat-value">{{ btcDominance }}%</div>
+                        <div class="stat-label">BTC Dominance</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div v-if="loading" class="text-center py-5">
+                <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;"></div>
+                <p class="mt-3 text-muted loading-pulse">Loading market data...</p>
+            </div>
+
+            <!-- Error State -->
+            <div v-else-if="error" class="alert alert-warning text-center">
+                <h5>⚠️ Connection Error</h5>
+                <p class="mb-3">{{ error }}</p>
+                <button class="btn btn-primary" @click="loadData">
+                    <span v-if="loading" class="spinner-border spinner-border-sm me-2"></span>
+                    Try Again
+                </button>
+            </div>
+
+            <!-- Crypto List -->
+            <div v-else>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0">Top Cryptocurrencies</h5>
+                    <small class="text-muted">Updated: {{ lastUpdate }}</small>
+                </div>
+
+                <div v-for="crypto in cryptoData" :key="crypto.id" class="crypto-card">
+                    <div class="crypto-header">
+                        <div class="rank-badge">#{{ crypto.rank }}</div>
+                        <div class="crypto-info">
+                            <h6 class="crypto-name">{{ crypto.name }}</h6>
+                            <p class="crypto-symbol">{{ crypto.symbol }}</p>
+                        </div>
+                        <div class="price-section">
+                            <p class="price text-success">${{ formatPrice(crypto.price_usd) }}</p>
+                            <p class="price-change" :class="getPriceChangeClass(crypto.percent_change_24h)">
+                                {{ formatPercent(crypto.percent_change_24h) }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Refresh Button -->
+            <button v-if="!loading" class="refresh-btn" @click="loadData" :disabled="loading">
+                <span v-if="loading" class="spinner-border spinner-border-sm me-2"></span>
+                {{ loading ? 'Refreshing...' : '🔄 Refresh' }}
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    cryptoData: [],
+                    marketData: null,
+                    loading: true,
+                    error: null,
+                    lastUpdate: null
+                }
+            },
+            computed: {
+                totalCryptos() {
+                    return this.cryptoData.length;
+                },
+                totalMarketCap() {
+                    if (!this.marketData) return '0B';
+                    const cap = parseFloat(this.marketData.total_mcap);
+                    if (cap >= 1e12) return (cap / 1e12).toFixed(1) + 'T';
+                    if (cap >= 1e9) return (cap / 1e9).toFixed(1) + 'B';
+                    return (cap / 1e6).toFixed(1) + 'M';
+                },
+                btcDominance() {
+                    return this.marketData ? parseFloat(this.marketData.btc_d).toFixed(1) : '0';
+                }
+            },
+            methods: {
+                formatPrice(price) {
+                    const num = parseFloat(price);
+                    if (num >= 1) {
+                        return num.toLocaleString('en-US', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        });
+                    } else {
+                        return num.toFixed(6);
+                    }
+                },
+
+                formatPercent(percent) {
+                    const num = parseFloat(percent);
+                    return (num > 0 ? '↑ ' : '↓ ') + Math.abs(num).toFixed(2) + '%';
+                },
+
+                getPriceChangeClass(percent) {
+                    const num = parseFloat(percent);
+                    return num >= 0 ? 'text-success' : 'text-danger';
+                },
+
+                updateTimestamp() {
+                    const now = new Date();
+                    this.lastUpdate = now.toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                },
+
+                async loadData() {
+                    try {
+                        this.loading = true;
+                        this.error = null;
+
+                        // Fetch data dari API
+                        const [tickersResponse, globalResponse] = await Promise.all([
+                            axios.get('https://api.coinlore.net/api/tickers/'),
+                            axios.get('https://api.coinlore.net/api/global/')
+                        ]);
+
+                        this.cryptoData = tickersResponse.data.data.slice(0, 25); // 25 cryptocurrency
+                        this.marketData = globalResponse.data[0];
+                        this.updateTimestamp();
+
+                    } catch (err) {
+                        this.error = 'Failed to connect. Check your internet connection.';
+                        console.error('API Error:', err);
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            },
+            mounted() {
+                this.loadData();
+
+                // Auto-refresh setiap 30 detik
+                setInterval(() => {
+                    if (!this.loading) {
+                        this.loadData();
+                    }
+                }, 30000);
+
+                // Tambahkan di mounted()
+                let touchStartY = 0;
+
+                document.addEventListener('touchstart', (e) => {
+                    touchStartY = e.touches[0].clientY;
+                });
+                
+                document.addEventListener('touchmove', (e) => {
+                    const touchY = e.touches[0].clientY;
+                    const diff = touchStartY - touchY;
+
+                    // Jika swipe down dari top
+                    if (window.scrollY === 0 && diff < -50) {
+                        this.loadData();
+                    }
+                });
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>
